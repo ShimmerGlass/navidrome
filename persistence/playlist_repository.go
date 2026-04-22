@@ -240,8 +240,12 @@ func (r *playlistRepository) refreshSmartPlaylist(pls *model.Playlist) bool {
 		r.refreshSmartPlaylist(childPls)
 	}
 
-	sq := Select("row_number() over (order by "+rules.OrderBy()+") as id", "'"+pls.ID+"' as playlist_id", "media_file.id as media_file_id").
-		From("media_file").LeftJoin("annotation on ("+
+	sq := Select(
+		"row_number() over (order by "+rules.OrderBy()+") as id",
+		"'"+pls.ID+"' as playlist_id",
+		"media_file.id as media_file_id",
+		"'"+pls.OwnerID+"' as playlist_owner_id", // used by InPlaylist and NotInPlaylist
+	).From("media_file").LeftJoin("annotation on ("+
 		"annotation.item_id = media_file.id"+
 		" AND annotation.item_type = 'media_file'"+
 		" AND annotation.user_id = ?)", usr.ID)
@@ -280,7 +284,11 @@ func (r *playlistRepository) refreshSmartPlaylist(pls *model.Playlist) bool {
 
 	// Apply the criteria rules
 	sq = r.addCriteria(sq, rules)
-	insSql := Insert("playlist_tracks").Columns("id", "playlist_id", "media_file_id").Select(sq)
+
+	fmt.Println(sq.ToSql())
+	insSql := Insert("playlist_tracks").Columns("id", "playlist_id", "media_file_id").Select(
+		Select("id", "playlist_id", "media_file_id").FromSelect(sq, "tracks"),
+	)
 	_, err = r.executeSQL(insSql)
 	if err != nil {
 		log.Error(r.ctx, "Error refreshing smart playlist tracks", "playlist", pls.Name, "id", pls.ID, err)

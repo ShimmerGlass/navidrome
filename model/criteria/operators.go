@@ -313,7 +313,10 @@ func inList(m map[string]any, negate bool) (sql string, args []any, err error) {
 		LeftJoin("playlist on pl.playlist_id = playlist.id").
 		Where(squirrel.And{
 			squirrel.Eq{"pl.playlist_id": playlistid},
-			squirrel.Eq{"playlist.public": 1}})
+			squirrel.Or{
+				squirrel.Eq{"playlist.public": 1},
+				squirrel.Expr("playlist.owner_id = playlist_owner_id"),
+			}})
 	subQText, subQArgs, err := subQuery.PlaceholderFormat(squirrel.Question).ToSql()
 
 	if err != nil {
